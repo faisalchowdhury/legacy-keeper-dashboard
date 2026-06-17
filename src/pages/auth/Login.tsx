@@ -1,9 +1,17 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import Logo from "../../assets/logo.svg";
+import { useLoginMutation } from "../../redux/features/auth/authApi";
+import { useAppDispatch } from "../../redux/hooks";
+import { setCredentials } from "../../redux/features/auth/authSlice";
+import { showError } from "../../utils/toast";
+
 export const Login: React.FC = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("smithnhd@gamil.com");
+  const dispatch = useAppDispatch();
+  const [login, { isLoading }] = useLoginMutation();
+
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -29,11 +37,18 @@ export const Login: React.FC = () => {
     return valid;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validate()) {
-      console.log("Login", { email, password, remember });
+    if (!validate()) return;
+
+    try {
+      const res = await login({ email, password }).unwrap();
+      dispatch(setCredentials({ user: res.data.user, token: res.data.token }));
       navigate("/dashboard");
+    } catch (err: any) {
+      showError(
+        err?.data?.message || "Login failed. Please check your credentials."
+      );
     }
   };
 
@@ -42,7 +57,6 @@ export const Login: React.FC = () => {
       {/* Left Column: Branding / Logo */}
       <div className="flex-1 flex items-center justify-center p-8 select-none">
         <div className="text-center max-w-[320px]">
-          {/* Replace with your actual logo image file path */}
           <img
             src={Logo}
             alt="Legacy Keeper Logo"
@@ -51,7 +65,7 @@ export const Login: React.FC = () => {
         </div>
       </div>
 
-      {/* Vertical Divider (Centered layout separation line) */}
+      {/* Vertical Divider */}
       <div className="hidden md:block w-[1px] bg-gray-400 my-24"></div>
 
       {/* Right Column: Form Fields */}
@@ -94,7 +108,6 @@ export const Login: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-3 py-2 text-md text-gray-400 border border-sky-200 rounded-md focus:outline-none focus:border-sky-400 tracking-widest placeholder-gray-300"
                 />
-                {/* Visual Password Selector Chevron Icon */}
                 <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none">
                   <svg
                     className="w-3 h-3 text-gray-400"
@@ -139,9 +152,10 @@ export const Login: React.FC = () => {
             <div className="pt-2">
               <button
                 type="submit"
-                className="w-full bg-[#00aaff] hover:bg-[#0099ee] text-white py-2.5 rounded-full transition duration-150 text-md font-medium shadow-sm"
+                disabled={isLoading}
+                className="w-full bg-[#00aaff] hover:bg-[#0099ee] text-white py-2.5 rounded-full transition duration-150 text-md font-medium shadow-sm disabled:opacity-60"
               >
-                Log In
+                {isLoading ? "Logging in..." : "Log In"}
               </button>
             </div>
           </form>

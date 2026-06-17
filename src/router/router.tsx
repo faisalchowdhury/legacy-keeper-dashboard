@@ -17,6 +17,7 @@ import Profile from "../pages/dashboard/settings/Profile";
 import PrivacyPolicy from "../pages/dashboard/settings/PrivacyPolicy";
 import TermsConditions from "../pages/dashboard/settings/TermsConditions";
 import AboutUs from "../pages/dashboard/settings/AboutUs";
+import PrivateRoute from "../privateRoutes/PrivateRoute";
 
 export const router = createBrowserRouter([
   {
@@ -41,21 +42,26 @@ export const router = createBrowserRouter([
   },
   {
     path: "/dashboard",
-    element: <DashboardLayout />,
+    element: <PrivateRoute />,
     children: [
-      { index: true, element: <DashboardHome /> },
-      { path: "users", element: <Users /> },
-      { path: "notifications", element: <Notifications /> },
-      { path: "insurance", element: <Insurance /> },
-      { path: "notary", element: <Notary /> },
-      { path: "funeral-insurance", element: <FuneralInsurance /> },
-      { path: "assign-points", element: <AssignPoints /> },
-      { path: "reward-points", element: <RewardPoints /> },
-      { path: "payment-overview", element: <PaymentOverview /> },
-      { path: "settings/profile", element: <Profile /> },
-      { path: "settings/privacy-policy", element: <PrivacyPolicy /> },
-      { path: "settings/terms-conditions", element: <TermsConditions /> },
-      { path: "settings/about-us", element: <AboutUs /> },
+      {
+        element: <DashboardLayout />,
+        children: [
+          { index: true, element: <DashboardHome /> },
+          { path: "users", element: <Users /> },
+          { path: "notifications", element: <Notifications /> },
+          { path: "insurance", element: <Insurance /> },
+          { path: "notary", element: <Notary /> },
+          { path: "funeral-insurance", element: <FuneralInsurance /> },
+          { path: "assign-points", element: <AssignPoints /> },
+          { path: "reward-points", element: <RewardPoints /> },
+          { path: "payment-overview", element: <PaymentOverview /> },
+          { path: "settings/profile", element: <Profile /> },
+          { path: "settings/privacy-policy", element: <PrivacyPolicy /> },
+          { path: "settings/terms-conditions", element: <TermsConditions /> },
+          { path: "settings/about-us", element: <AboutUs /> },
+        ],
+      },
     ],
   },
 ]);
