@@ -1,41 +1,21 @@
-import { useState } from "react";
 import { Bell, BellOff, Check, CheckCheck, Info, AlertCircle, AlertTriangle, Trash2 } from "lucide-react";
-
-interface Notification {
-  id: number;
-  title: string;
-  message: string;
-  time: string;
-  isRead: boolean;
-  type: "info" | "success" | "warning" | "error";
-}
-
-const sampleNotifications: Notification[] = [
-  { id: 1, title: "New User Registered", message: "John Doe has created an account.", time: "2 minutes ago", isRead: false, type: "info" },
-  { id: 2, title: "Payment Received", message: "You received $150.00 from Sarah Lee.", time: "1 hour ago", isRead: false, type: "success" },
-  { id: 3, title: "System Update", message: "Scheduled maintenance at 2:00 AM tomorrow.", time: "3 hours ago", isRead: true, type: "warning" },
-  { id: 4, title: "Failed Login Attempt", message: "5 failed attempts on admin account.", time: "Yesterday", isRead: true, type: "error" },
-  { id: 5, title: "New Message", message: "You have a new message from support.", time: "Yesterday", isRead: false, type: "info" },
-  { id: 6, title: "Reward Points Credited", message: "500 points added to your account.", time: "2 days ago", isRead: true, type: "success" },
-];
+import { useGetNotificationsQuery } from "../../redux/features/notifications/notificationsApi";
 
 const Notifications = () => {
-  const [notifications, setNotifications] = useState(sampleNotifications);
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const { data, isLoading } = useGetNotificationsQuery(undefined);
 
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  };
+  const notifications = data?.data?.notifications || [];
 
-  const markAsRead = (id: number) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
-    );
-  };
-
-  const deleteNotification = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setNotifications(prev => prev.filter(n => n.id !== id));
+  const getTypeFromStatus = (status: string) => {
+    if (!status) return "info";
+    const s = status.toLowerCase();
+    if (s.includes("complete") || s.includes("success") || s.includes("paid") || s.includes("accept"))
+      return "success";
+    if (s.includes("cancel") || s.includes("fail") || s.includes("reject") || s.includes("delete"))
+      return "error";
+    if (s.includes("pending") || s.includes("warn") || s.includes("suspend"))
+      return "warning";
+    return "info";
   };
 
   const getIcon = (type: string) => {
@@ -56,6 +36,22 @@ const Notifications = () => {
     }
   };
 
+  const formatTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? "s" : ""} ago`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
+    if (diffDays === 1) return "Yesterday";
+    if (diffDays < 7) return `${diffDays} days ago`;
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  };
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -69,11 +65,8 @@ const Notifications = () => {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {unreadCount > 0 && (
-            <button
-              onClick={markAllAsRead}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-xl font-bold hover:bg-blue-100 transition-all"
-            >
+          {notifications.some((n: any) => !n.isReadable) && (
+            <button className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-xl font-bold hover:bg-blue-100 transition-all">
               <CheckCheck size={18} />
               Mark all as read
             </button>
@@ -82,7 +75,20 @@ const Notifications = () => {
       </div>
 
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-        {notifications.length === 0 ? (
+        {isLoading ? (
+          <div className="divide-y divide-gray-50">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="p-6 flex items-start gap-4">
+                <div className="w-10 h-10 bg-gray-100 rounded-2xl animate-pulse" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-5 w-48 bg-gray-100 rounded-lg animate-pulse" />
+                  <div className="h-4 w-72 bg-gray-100 rounded-lg animate-pulse" />
+                </div>
+                <div className="h-4 w-20 bg-gray-100 rounded-lg animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : notifications.length === 0 ? (
           <div className="p-20 text-center flex flex-col items-center">
             <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-4">
               <BellOff size={40} className="text-gray-300" />
@@ -92,43 +98,37 @@ const Notifications = () => {
           </div>
         ) : (
           <div className="divide-y divide-gray-50">
-            {notifications.map((notif) => (
-              <div
-                key={notif.id}
-                onClick={() => markAsRead(notif.id)}
-                className={`p-6 flex items-start gap-4 hover:bg-gray-50/50 transition-all cursor-pointer group relative ${
-                  !notif.isRead ? "bg-blue-50/20" : ""
-                }`}
-              >
-                {!notif.isRead && (
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-600" />
-                )}
-                <div className={`p-2.5 rounded-2xl border ${getColorClass(notif.type)}`}>
-                  {getIcon(notif.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className={`font-bold truncate ${!notif.isRead ? "text-gray-900" : "text-gray-700"}`}>
-                      {notif.title}
-                    </h4>
-                    <span className="text-xs font-medium text-gray-400 whitespace-nowrap">
-                      {notif.time}
-                    </span>
+            {notifications.map((notif: any) => {
+              const type = getTypeFromStatus(notif.status);
+              return (
+                <div
+                  key={notif._id}
+                  className={`p-6 flex items-start gap-4 hover:bg-gray-50/50 transition-all cursor-pointer group relative ${
+                    !notif.isReadable ? "bg-blue-50/20" : ""
+                  }`}
+                >
+                  {!notif.isReadable && (
+                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-600" />
+                  )}
+                  <div className={`p-2.5 rounded-2xl border ${getColorClass(type)}`}>
+                    {getIcon(type)}
                   </div>
-                  <p className="text-sm text-gray-500 mt-1 leading-relaxed">
-                    {notif.message}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className={`font-bold truncate ${!notif.isReadable ? "text-gray-900" : "text-gray-700"}`}>
+                        {notif.msg || "Notification"}
+                      </h4>
+                      <span className="text-xs font-medium text-gray-400 whitespace-nowrap">
+                        {formatTime(notif.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-500 mt-1 leading-relaxed">
+                      {notif.status ? `Status: ${notif.status}` : ""}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 self-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button 
-                    onClick={(e) => deleteNotification(notif.id, e)}
-                    className="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
