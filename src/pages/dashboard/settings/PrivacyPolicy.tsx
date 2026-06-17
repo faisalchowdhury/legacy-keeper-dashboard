@@ -1,21 +1,34 @@
-import { useState } from "react";
-import { ShieldCheck, Edit3, Save, X, Info } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ShieldCheck, Edit3, Save, Info } from "lucide-react";
+import { useGetPrivacyQuery, useUpdatePrivacyMutation } from "../../../redux/features/settings/settingsApi";
+import { showSuccess, showError } from "../../../utils/toast";
 
 const PrivacyPolicy = () => {
-  const [privacyPolicy, setPrivacyPolicy] = useState(
-    "Lorem ipsum dolor sit amet consectetur. Fringilla a cras vitae orci. Egestas duis id nisl sed ante congue scelerisque. Tristique varius tincidunt vel dictum sem pretium donec gravida. Curabitur sed nisl non sem tempor elementum. \n\nMauris at ex non sem tempor elementum. Mauris at ex non sem tempor elementum. Mauris at ex non sem tempor elementum. Mauris at ex non sem tempor elementum. Mauris at ex non sem tempor elementum.",
-  );
+  const { data, isLoading } = useGetPrivacyQuery(undefined);
+  const [updatePrivacy, { isLoading: isUpdating }] = useUpdatePrivacyMutation();
+
   const [isEditing, setIsEditing] = useState(false);
-  const [tempPolicy, setTempPolicy] = useState(privacyPolicy);
+  const [tempPolicy, setTempPolicy] = useState("");
+
+  const content = data?.data?.description || "";
+
+  useEffect(() => {
+    if (content) setTempPolicy(content);
+  }, [content]);
 
   const handleEdit = () => {
-    setTempPolicy(privacyPolicy);
+    setTempPolicy(content);
     setIsEditing(true);
   };
 
-  const handleSave = () => {
-    setPrivacyPolicy(tempPolicy);
-    setIsEditing(false);
+  const handleSave = async () => {
+    try {
+      await updatePrivacy({ description: tempPolicy }).unwrap();
+      setIsEditing(false);
+      showSuccess("Privacy policy updated successfully!");
+    } catch (err: any) {
+      showError(err?.data?.message || "Failed to update.");
+    }
   };
 
   return (
@@ -23,13 +36,10 @@ const PrivacyPolicy = () => {
       <header className="flex justify-between items-end">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Privacy Policy</h1>
-          <p className="text-gray-500 mt-1">Last updated: May 2026</p>
+          <p className="text-gray-500 mt-1">Last updated: {data?.data?.updatedAt ? new Date(data.data.updatedAt).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "--"}</p>
         </div>
         {!isEditing && (
-          <button
-            onClick={handleEdit}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium shadow-sm"
-          >
+          <button onClick={handleEdit} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium shadow-sm">
             <Edit3 size={18} />
             Edit Policy
           </button>
@@ -45,12 +55,16 @@ const PrivacyPolicy = () => {
         </div>
 
         <div className="p-8">
-          {!isEditing ? (
+          {isLoading ? (
+            <div className="space-y-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-5 bg-gray-100 rounded animate-pulse" style={{ width: `${90 - i * 10}%` }} />
+              ))}
+            </div>
+          ) : !isEditing ? (
             <div className="prose prose-blue max-w-none">
-              {privacyPolicy.split('\n').map((paragraph, index) => (
-                <p key={index} className="text-gray-600 leading-relaxed mb-4">
-                  {paragraph}
-                </p>
+              {content.split('\n').map((paragraph: string, index: number) => (
+                <p key={index} className="text-gray-600 leading-relaxed mb-4">{paragraph}</p>
               ))}
             </div>
           ) : (
@@ -64,21 +78,12 @@ const PrivacyPolicy = () => {
                 onChange={(e) => setTempPolicy(e.target.value)}
                 rows={15}
                 className="w-full px-4 py-4 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none font-sans text-gray-700 leading-relaxed"
-                placeholder="Enter privacy policy content..."
               />
               <div className="flex justify-end gap-3 pt-2">
-                <button
-                  onClick={() => setIsEditing(false)}
-                  className="px-6 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium flex items-center gap-2"
-                >
+                <button onClick={() => setIsEditing(false)} className="px-6 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors font-medium">Cancel</button>
+                <button onClick={handleSave} disabled={isUpdating} className="px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium flex items-center gap-2 disabled:opacity-60">
                   <Save size={18} />
-                  Update Policy
+                  {isUpdating ? "Saving..." : "Update Policy"}
                 </button>
               </div>
             </div>
@@ -97,9 +102,7 @@ const PrivacyPolicy = () => {
               <p className="text-gray-400 text-sm">We use industry-standard encryption to protect your information.</p>
             </div>
           </div>
-          <button className="px-4 py-2 bg-white text-gray-900 rounded-xl font-medium text-sm hover:bg-gray-100 transition-colors">
-            Learn More
-          </button>
+          <button className="px-4 py-2 bg-white text-gray-900 rounded-xl font-medium text-sm hover:bg-gray-100 transition-colors">Learn More</button>
         </div>
       )}
     </div>
