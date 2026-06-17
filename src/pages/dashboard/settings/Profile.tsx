@@ -1,52 +1,76 @@
-import { useState } from "react";
-import { User, Mail, Shield, Phone, Lock, Edit2, Save, X } from "lucide-react";
+import { useState, useEffect } from "react";
+import { User, Mail, Shield, Phone, Lock, Edit2, Save } from "lucide-react";
+import {
+  useGetMyProfileQuery,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
+} from "../../../redux/features/profile/profileApi";
+import { showSuccess, showError } from "../../../utils/toast";
 
 const Profile = () => {
-  const [personalInfo, setPersonalInfo] = useState({
-    name: "Chefder",
-    email: "akhalhaksalkgkal@gmail.com",
-    profile: "Admin",
-    phone: "+1242 3000597212",
-  });
+  const { data, isLoading } = useGetMyProfileQuery(undefined);
+  const [updateProfile, { isLoading: isUpdating }] = useUpdateProfileMutation();
+  const [changePassword, { isLoading: isChangingPw }] = useChangePasswordMutation();
+
+  const profile = data?.data;
+
   const [isEditingPersonal, setIsEditingPersonal] = useState(false);
-  const [tempPersonal, setTempPersonal] = useState(personalInfo);
+  const [tempPersonal, setTempPersonal] = useState({ name: "", phone: "" });
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
-  const [passwordMessage, setPasswordMessage] = useState({ type: "", text: "" });
+
+  useEffect(() => {
+    if (profile) {
+      setTempPersonal({ name: profile.name || "", phone: profile.phone || "" });
+    }
+  }, [profile]);
 
   const handleEditPersonal = () => {
-    setTempPersonal(personalInfo);
+    if (profile) {
+      setTempPersonal({ name: profile.name || "", phone: profile.phone || "" });
+    }
     setIsEditingPersonal(true);
   };
 
-  const handleSavePersonal = () => {
-    setPersonalInfo(tempPersonal);
-    setIsEditingPersonal(false);
+  const handleSavePersonal = async () => {
+    try {
+      await updateProfile({ name: tempPersonal.name, phone: tempPersonal.phone }).unwrap();
+      setIsEditingPersonal(false);
+      showSuccess("Profile updated successfully!");
+    } catch (err: any) {
+      showError(err?.data?.message || "Failed to update profile.");
+    }
   };
-
-  const handleCancelPersonal = () => setIsEditingPersonal(false);
 
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
   };
 
-  const handleSavePassword = (e: React.FormEvent) => {
+  const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setPasswordMessage({ type: "error", text: "Passwords do not match" });
+      showError("Passwords do not match.");
       return;
     }
     if (passwordData.newPassword.length < 6) {
-      setPasswordMessage({ type: "error", text: "Password must be at least 6 characters" });
+      showError("Password must be at least 6 characters.");
       return;
     }
-    setPasswordMessage({ type: "success", text: "Password changed successfully!" });
-    setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
-    setTimeout(() => setPasswordMessage({ type: "", text: "" }), 3000);
+
+    try {
+      await changePassword({
+        oldPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      }).unwrap();
+      showSuccess("Password changed successfully!");
+      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (err: any) {
+      showError(err?.data?.message || "Failed to change password.");
+    }
   };
 
   return (
@@ -77,38 +101,49 @@ const Profile = () => {
         </div>
 
         <div className="p-8">
-          {!isEditingPersonal ? (
+          {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Full Name</label>
-                <div className="flex items-center gap-3 text-gray-700">
-                  <span className="font-medium text-lg">{personalInfo.name}</span>
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="space-y-2">
+                  <div className="h-3 w-20 bg-gray-100 rounded animate-pulse" />
+                  <div className="h-6 w-48 bg-gray-100 rounded animate-pulse" />
                 </div>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email Address</label>
-                <div className="flex items-center gap-3 text-gray-700">
-                  <Mail size={16} className="text-gray-400" />
-                  <span className="font-medium">{personalInfo.email}</span>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Role</label>
-                <div className="flex items-center gap-3">
-                  <Shield size={16} className="text-gray-400" />
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-600 border border-blue-100">
-                    {personalInfo.profile}
-                  </span>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone Number</label>
-                <div className="flex items-center gap-3 text-gray-700">
-                  <Phone size={16} className="text-gray-400" />
-                  <span className="font-medium">{personalInfo.phone}</span>
-                </div>
-              </div>
+              ))}
             </div>
+          ) : !isEditingPersonal ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Full Name</label>
+                  <div className="flex items-center gap-3 text-gray-700">
+                    <span className="font-medium text-lg">{profile?.name}</span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email Address</label>
+                  <div className="flex items-center gap-3 text-gray-700">
+                    <Mail size={16} className="text-gray-400" />
+                    <span className="font-medium">{profile?.email}</span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Role</label>
+                  <div className="flex items-center gap-3">
+                    <Shield size={16} className="text-gray-400" />
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-600 border border-blue-100 capitalize">
+                      {profile?.role}
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone Number</label>
+                  <div className="flex items-center gap-3 text-gray-700">
+                    <Phone size={16} className="text-gray-400" />
+                    <span className="font-medium">{profile?.phone || "N/A"}</span>
+                  </div>
+                </div>
+              </div>
+            </>
           ) : (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -122,27 +157,6 @@ const Profile = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700">Email Address</label>
-                  <input
-                    type="email"
-                    value={tempPersonal.email}
-                    onChange={(e) => setTempPersonal({ ...tempPersonal, email: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700">Role</label>
-                  <select
-                    value={tempPersonal.profile}
-                    onChange={(e) => setTempPersonal({ ...tempPersonal, profile: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
-                  >
-                    <option>Admin</option>
-                    <option>User</option>
-                    <option>Manager</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-700">Phone Number</label>
                   <input
                     type="tel"
@@ -154,17 +168,18 @@ const Profile = () => {
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button
-                  onClick={handleCancelPersonal}
+                  onClick={() => setIsEditingPersonal(false)}
                   className="px-6 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSavePersonal}
-                  className="px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium flex items-center gap-2"
+                  disabled={isUpdating}
+                  className="px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium flex items-center gap-2 disabled:opacity-60"
                 >
                   <Save size={18} />
-                  Save Changes
+                  {isUpdating ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </div>
@@ -191,6 +206,7 @@ const Profile = () => {
                 value={passwordData.currentPassword}
                 onChange={handlePasswordChange}
                 placeholder="••••••••"
+                required
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
               />
             </div>
@@ -202,6 +218,7 @@ const Profile = () => {
                 value={passwordData.newPassword}
                 onChange={handlePasswordChange}
                 placeholder="••••••••"
+                required
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
               />
             </div>
@@ -213,24 +230,17 @@ const Profile = () => {
                 value={passwordData.confirmPassword}
                 onChange={handlePasswordChange}
                 placeholder="••••••••"
+                required
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
               />
             </div>
 
-            {passwordMessage.text && (
-              <div className={`p-4 rounded-xl flex items-center gap-3 text-sm ${
-                passwordMessage.type === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-rose-50 text-rose-700 border border-rose-100"
-              }`}>
-                {passwordMessage.type === "success" ? <Shield size={16} /> : <X size={16} />}
-                {passwordMessage.text}
-              </div>
-            )}
-
             <button
               type="submit"
-              className="px-6 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-gray-800 transition-colors font-medium"
+              disabled={isChangingPw}
+              className="px-6 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-gray-800 transition-colors font-medium disabled:opacity-60"
             >
-              Update Password
+              {isChangingPw ? "Updating..." : "Update Password"}
             </button>
           </form>
         </div>
