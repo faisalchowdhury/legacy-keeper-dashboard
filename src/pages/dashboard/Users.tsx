@@ -1,40 +1,53 @@
-import { useState } from "react";
-import { Search, Filter, MoreHorizontal, UserPlus, Mail, Phone, MapPin, Calendar } from "lucide-react";
-
-interface User {
-  id: number;
-  name: string;
-  age: number;
-  phone: string;
-  location: string;
-  email: string;
-  mobile: string;
-  fathersLastName: string;
-  birthDate: string;
-  status: "Active" | "Pending" | "Inactive";
-}
-
-const sampleUsers: User[] = [
-  { id: 1, name: "AdminUser", age: 60, phone: "00-00-0000", location: "New York, USA", email: "admin@example.com", mobile: "+48 123 456 789", fathersLastName: "Adam", birthDate: "Jan 12, 1964", status: "Active" },
-  { id: 2, name: "Administrator", age: 40, phone: "00-00-0000", location: "London, UK", email: "administrator@example.com", mobile: "+48 987 654 321", fathersLastName: "Olga", birthDate: "Mar 05, 1984", status: "Active" },
-  { id: 3, name: "John Doe", age: 30, phone: "00-00-0000", location: "Berlin, DE", email: "john@example.com", mobile: "+48 555 666 777", fathersLastName: "Alex", birthDate: "Jun 20, 1994", status: "Pending" },
-  { id: 4, name: "Jane Smith", age: 25, phone: "00-00-0000", location: "Paris, FR", email: "jane@example.com", mobile: "+48 111 222 333", fathersLastName: "Oleg", birthDate: "Sep 15, 1999", status: "Active" },
-  { id: 5, name: "Michael Ross", age: 50, phone: "00-00-0000", location: "Toronto, CA", email: "mike@example.com", mobile: "+48 444 333 222", fathersLastName: "Anton", birthDate: "Nov 30, 1974", status: "Inactive" },
-];
+import { useState, useEffect } from "react";
+import { Search, Filter, MoreHorizontal, UserPlus, Mail, Phone, MapPin } from "lucide-react";
+import { useGetUsersQuery } from "../../redux/features/users/usersApi";
 
 const Users = () => {
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const rowsPerPage = 5;
+  const [roleFilter, setRoleFilter] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+  const rowsPerPage = 10;
 
-  const filteredUsers = sampleUsers.filter(user => 
-    user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+      setCurrentPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
-  const totalPages = Math.ceil(filteredUsers.length / rowsPerPage);
+  const { data, isLoading, isFetching } = useGetUsersQuery({
+    page: currentPage,
+    limit: rowsPerPage,
+    name: debouncedSearch,
+    role: roleFilter,
+  });
+
+  const users = data?.data || [];
+  const pagination = data?.pagination;
+  const totalData = pagination?.totalData || 0;
+  const totalPages = pagination?.totalPage || 1;
   const startIndex = (currentPage - 1) * rowsPerPage;
-  const currentUsers = filteredUsers.slice(startIndex, startIndex + rowsPerPage);
+
+  const getStatusLabel = (user: any) => {
+    if (user.isDeleted) return "Inactive";
+    if (!user.isVerified) return "Pending";
+    return "Active";
+  };
+
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case "Active":
+        return "bg-emerald-50 text-emerald-600 border border-emerald-100";
+      case "Pending":
+        return "bg-amber-50 text-amber-600 border border-amber-100";
+      default:
+        return "bg-rose-50 text-rose-600 border border-rose-100";
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -61,15 +74,36 @@ const Users = () => {
               className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-gray-600 font-semibold hover:bg-gray-50 transition-all">
+          <div className="flex items-center gap-2 relative">
+            <button
+              onClick={() => setShowFilter(!showFilter)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-gray-600 font-semibold hover:bg-gray-50 transition-all"
+            >
               <Filter size={18} />
               Filter
             </button>
+            {showFilter && (
+              <div className="absolute right-0 top-full mt-2 bg-white border border-gray-200 rounded-xl shadow-lg p-3 z-10 min-w-[160px]">
+                {["", "user", "executor", "authorizer"].map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => { setRoleFilter(r); setShowFilter(false); setCurrentPage(1); }}
+                    className={`block w-full text-left px-3 py-2 text-sm rounded-lg ${roleFilter === r ? "bg-blue-50 text-blue-600 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}
+                  >
+                    {r ? r.charAt(0).toUpperCase() + r.slice(1) : "All Roles"}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto relative">
+          {isFetching && (
+            <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center">
+              <div className="w-7 h-7 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
+            </div>
+          )}
           <table className="w-full text-left border-collapse">
             <thead className="bg-gray-50/50">
               <tr>
@@ -81,71 +115,88 @@ const Users = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {currentUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-gray-50/50 transition-colors group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold">
-                        {user.name.charAt(0)}
-                      </div>
-                      <div>
-                        <p className="font-bold text-gray-900">{user.name}</p>
-                        <p className="text-xs text-gray-500">{user.fathersLastName}'s son/daughter</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Mail size={14} className="text-gray-400" />
-                        {user.email}
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Phone size={14} className="text-gray-400" />
-                        {user.mobile}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2 text-sm text-gray-600">
-                      <MapPin size={14} className="text-gray-400" />
-                      {user.location}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                      user.status === "Active" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
-                      user.status === "Pending" ? "bg-amber-50 text-amber-600 border border-amber-100" :
-                      "bg-rose-50 text-rose-600 border border-rose-100"
-                    }`}>
-                      {user.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all">
-                      <MoreHorizontal size={20} />
-                    </button>
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i}>
+                    <td className="px-6 py-4"><div className="h-10 w-48 bg-gray-100 rounded-lg animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-10 w-40 bg-gray-100 rounded-lg animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-28 bg-gray-100 rounded-lg animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-16 bg-gray-100 rounded-lg animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-8 bg-gray-100 rounded-lg animate-pulse ml-auto" /></td>
+                  </tr>
+                ))
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                    No users found.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                users.map((user: any) => {
+                  const status = getStatusLabel(user);
+                  return (
+                    <tr key={user._id} className="hover:bg-gray-50/50 transition-colors group">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold shrink-0">
+                            {user.name?.charAt(0)?.toUpperCase() || "?"}
+                          </div>
+                          <div>
+                            <p className="font-bold text-gray-900">{user.name}</p>
+                            <p className="text-xs text-gray-500">{user.role}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-sm text-gray-600">
+                            <Mail size={14} className="text-gray-400" />
+                            {user.email}
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-gray-600">
+                            <Phone size={14} className="text-gray-400" />
+                            {user.phone || "N/A"}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                          <MapPin size={14} className="text-gray-400" />
+                          {user.address || "N/A"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${getStatusStyle(status)}`}>
+                          {status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all">
+                          <MoreHorizontal size={20} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
 
         <div className="p-6 border-t border-gray-50 flex items-center justify-between">
           <p className="text-sm text-gray-500 font-medium">
-            Showing <span className="text-gray-900">{startIndex + 1}</span> to <span className="text-gray-900">{Math.min(startIndex + rowsPerPage, filteredUsers.length)}</span> of <span className="text-gray-900">{filteredUsers.length}</span> users
+            Showing <span className="text-gray-900">{totalData === 0 ? 0 : startIndex + 1}</span> to <span className="text-gray-900">{Math.min(startIndex + rowsPerPage, totalData)}</span> of <span className="text-gray-900">{totalData}</span> users
           </p>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
               className="px-4 py-2 border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-all"
             >
               Previous
             </button>
             <button
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
               className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-all"
             >
