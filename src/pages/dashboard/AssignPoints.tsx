@@ -1,53 +1,43 @@
 import { useState } from "react";
-import { Award, User, Coins, MessageSquare, Check, X } from "lucide-react";
-
-interface UserInfo {
-  id: number;
-  name: string;
-  email: string;
-}
-
-const sampleUsers: UserInfo[] = [
-  { id: 1, name: "Cameron Williamson", email: "cameron@example.com" },
-  { id: 2, name: "Darlene Robertson", email: "darlene@example.com" },
-  { id: 3, name: "Kristin Watson", email: "kristin@example.com" },
-  { id: 4, name: "Ronald Richards", email: "ronald@example.com" },
-  { id: 5, name: "Bessie Cooper", email: "bessie@example.com" },
-];
+import { Award, User, Coins, MessageSquare } from "lucide-react";
+import { useGetUsersQuery } from "../../redux/features/users/usersApi";
+import { useAdminAssignPointsMutation } from "../../redux/features/points/pointsApi";
+import { showSuccess, showError } from "../../utils/toast";
 
 const AssignPoints = () => {
-  const [selectedUser, setSelectedUser] = useState<number | "">("");
-  const [points, setPoints] = useState<number>(0);
-  const [reason, setReason] = useState<string>("");
-  const [message, setMessage] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const { data: usersData, isLoading: usersLoading } = useGetUsersQuery({ page: 1, limit: 100 });
+  const [assignPoints, { isLoading: isAssigning }] = useAdminAssignPointsMutation();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [selectedUser, setSelectedUser] = useState("");
+  const [points, setPoints] = useState<number>(0);
+  const [reason, setReason] = useState("");
+
+  const users = usersData?.data || [];
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) {
-      setMessage({ type: "error", text: "Please select a user." });
+      showError("Please select a user.");
       return;
     }
     if (points <= 0) {
-      setMessage({ type: "error", text: "Points must be greater than 0." });
+      showError("Points must be greater than 0.");
       return;
     }
     if (!reason.trim()) {
-      setMessage({ type: "error", text: "Please enter a reason." });
+      showError("Please enter a reason.");
       return;
     }
 
-    setMessage({
-      type: "success",
-      text: `${points} points assigned successfully!`,
-    });
-
-    setSelectedUser("");
-    setPoints(0);
-    setReason("");
-    setTimeout(() => setMessage(null), 3000);
+    try {
+      await assignPoints({ userId: selectedUser, amount: points, reason }).unwrap();
+      showSuccess(`${points} points assigned successfully!`);
+      setSelectedUser("");
+      setPoints(0);
+      setReason("");
+    } catch (err: any) {
+      showError(err?.data?.message || "Failed to assign points.");
+    }
   };
 
   return (
@@ -69,16 +59,20 @@ const AssignPoints = () => {
             </label>
             <select
               value={selectedUser}
-              onChange={(e) => setSelectedUser(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) => setSelectedUser(e.target.value)}
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
               required
             >
               <option value="">-- Choose a user --</option>
-              {sampleUsers.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.name} ({user.email})
-                </option>
-              ))}
+              {usersLoading ? (
+                <option disabled>Loading users...</option>
+              ) : (
+                users.map((user: any) => (
+                  <option key={user._id} value={user._id}>
+                    {user.name} ({user.email})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -113,24 +107,12 @@ const AssignPoints = () => {
             />
           </div>
 
-          {message && (
-            <div
-              className={`p-4 rounded-2xl flex items-center gap-3 text-sm animate-in fade-in zoom-in-95 duration-200 ${
-                message.type === "success"
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                  : "bg-rose-50 text-rose-700 border border-rose-100"
-              }`}
-            >
-              {message.type === "success" ? <Check size={18} /> : <X size={18} />}
-              {message.text}
-            </div>
-          )}
-
           <button
             type="submit"
-            className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold hover:bg-gray-800 transition-all shadow-lg shadow-gray-200"
+            disabled={isAssigning}
+            className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold hover:bg-gray-800 transition-all shadow-lg shadow-gray-200 disabled:opacity-60"
           >
-            Assign Points Now
+            {isAssigning ? "Assigning..." : "Assign Points Now"}
           </button>
         </form>
       </div>
