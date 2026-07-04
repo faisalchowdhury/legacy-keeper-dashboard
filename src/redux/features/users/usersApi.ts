@@ -1,5 +1,10 @@
 import { baseApi } from "../../base/baseApi";
 
+export interface DeleteAccountResponse {
+  success: boolean;
+  message: string;
+}
+
 const usersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getUsers: builder.query({
@@ -15,8 +20,16 @@ const usersApi = baseApi.injectEndpoints({
           method: "GET",
         };
       },
+      providesTags: ["Users"],
+    }),
+    deleteAccount: builder.mutation<DeleteAccountResponse, string>({
+      query: (id) => ({
+        url: `/api/v1/auth/account-delete?id=${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Users"],
     }),
   }),
 });
 
-export const { useGetUsersQuery } = usersApi;
+export const { useGetUsersQuery, useDeleteAccountMutation } = usersApi;

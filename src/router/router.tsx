@@ -12,6 +12,7 @@ import FuneralInsurance from "../pages/dashboard/Funeral";
 import AssignPoints from "../pages/dashboard/AssignPoints";
 import RewardPoints from "../pages/dashboard/RewordPoints";
 import PaymentOverview from "../pages/dashboard/PaymentOverview";
+import ConvertRequests from "../pages/dashboard/ConvertRequests";
 import Users from "../pages/dashboard/Users";
 import Profile from "../pages/dashboard/settings/Profile";
 import PrivacyPolicy from "../pages/dashboard/settings/PrivacyPolicy";
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
           { path: "notary", element: <Notary /> },
           { path: "funeral-insurance", element: <FuneralInsurance /> },
           { path: "assign-points", element: <AssignPoints /> },
+          { path: "convert-requests", element: <ConvertRequests /> },
           { path: "reward-points", element: <RewardPoints /> },
           { path: "payment-overview", element: <PaymentOverview /> },
           { path: "settings/profile", element: <Profile /> },

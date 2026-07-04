@@ -14,6 +14,7 @@ import {
   Info,
   Award,
   CircleDollarSign,
+  ArrowRightLeft,
   Gavel,
   Cross
 } from "lucide-react";
@@ -31,6 +32,7 @@ const Sidebar = () => {
     { path: "/dashboard/notary", label: "Notary", icon: <Gavel size={20} /> },
     { path: "/dashboard/funeral-insurance", label: "Funeral Insurance", icon: <Cross size={20} /> },
     { path: "/dashboard/assign-points", label: "Assign Points", icon: <Award size={20} /> },
+    { path: "/dashboard/convert-requests", label: "Convert Requests", icon: <ArrowRightLeft size={20} /> },
     { path: "/dashboard/reward-points", label: "Reward Points", icon: <CircleDollarSign size={20} /> },
     { path: "/dashboard/payment-overview", label: "Payment Overview", icon: <FileText size={20} /> },
   ];

@@ -1,6 +1,17 @@
-import { useState, useEffect } from "react";
-import { Search, Filter, MoreHorizontal, UserPlus, Mail, Phone, MapPin } from "lucide-react";
-import { useGetUsersQuery } from "../../redux/features/users/usersApi";
+import { useState, useEffect, useRef } from "react";
+import { Search, Filter, MoreHorizontal, UserPlus, Mail, Phone, MapPin, Trash2 } from "lucide-react";
+import { useGetUsersQuery, useDeleteAccountMutation } from "../../redux/features/users/usersApi";
+import { showDeleteConfirm, showErrorAlert, showSuccessAlert } from "../../utils/toast";
+
+interface UserRow {
+  _id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  address?: string;
+  role?: string;
+  isDeleted?: boolean;
+}
 
 const Users = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -8,9 +19,12 @@ const Users = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [roleFilter, setRoleFilter] = useState("");
   const [showFilter, setShowFilter] = useState(false);
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const rowsPerPage = 10;
 
-  // Debounce search input
+  const [deleteAccount, { isLoading: isDeleting }] = useDeleteAccountMutation();
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
@@ -18,6 +32,16 @@ const Users = () => {
     }, 400);
     return () => clearTimeout(timer);
   }, [searchTerm]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setActiveMenuId(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const { data, isLoading, isFetching } = useGetUsersQuery({
     page: currentPage,
@@ -32,20 +56,44 @@ const Users = () => {
   const totalPages = pagination?.totalPage || 1;
   const startIndex = (currentPage - 1) * rowsPerPage;
 
-  const getStatusLabel = (user: any) => {
-    if (user.isDeleted) return "Inactive";
-    if (!user.isVerified) return "Pending";
-    return "Active";
-  };
+  const getStatusLabel = (user: { isDeleted?: boolean }) =>
+    user.isDeleted ? "Deleted" : "Active";
 
   const getStatusStyle = (status: string) => {
     switch (status) {
       case "Active":
         return "bg-emerald-50 text-emerald-600 border border-emerald-100";
-      case "Pending":
-        return "bg-amber-50 text-amber-600 border border-amber-100";
-      default:
+      case "Deleted":
         return "bg-rose-50 text-rose-600 border border-rose-100";
+      default:
+        return "bg-gray-50 text-gray-600 border border-gray-100";
+    }
+  };
+
+  const handleDeleteUser = async (user: UserRow) => {
+    setActiveMenuId(null);
+
+    if (user.isDeleted) {
+      showErrorAlert("Already Deleted", "This user account has already been deleted.");
+      return;
+    }
+
+    const confirmed = await showDeleteConfirm(
+      "Delete User Account?",
+      `Are you sure you want to delete <strong>${user.name}</strong> (${user.email})?<br/><span class="text-sm text-gray-500">This action cannot be undone.</span>`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await deleteAccount(user._id).unwrap();
+      await showSuccessAlert(response.message || "User deleted successfully.");
+    } catch (err: unknown) {
+      const message =
+        err && typeof err === "object" && "data" in err
+          ? (err as { data?: { message?: string } }).data?.message
+          : undefined;
+      showErrorAlert("Failed to Delete User", message || "Something went wrong. Please try again.");
     }
   };
 
@@ -132,7 +180,7 @@ const Users = () => {
                   </td>
                 </tr>
               ) : (
-                users.map((user: any) => {
+                users.map((user: UserRow) => {
                   const status = getStatusLabel(user);
                   return (
                     <tr key={user._id} className="hover:bg-gray-50/50 transition-colors group">
@@ -171,9 +219,27 @@ const Users = () => {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all">
-                          <MoreHorizontal size={20} />
-                        </button>
+                        <div className="relative inline-block" ref={activeMenuId === user._id ? menuRef : undefined}>
+                          <button
+                            onClick={() => setActiveMenuId(activeMenuId === user._id ? null : user._id)}
+                            disabled={isDeleting}
+                            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all disabled:opacity-50"
+                          >
+                            <MoreHorizontal size={20} />
+                          </button>
+                          {activeMenuId === user._id && (
+                            <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-20 min-w-[160px]">
+                              <button
+                                onClick={() => handleDeleteUser(user)}
+                                disabled={user.isDeleted || isDeleting}
+                                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Trash2 size={16} />
+                                Delete User
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

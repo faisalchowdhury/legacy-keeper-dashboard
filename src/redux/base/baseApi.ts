@@ -12,6 +12,6 @@ export const baseApi = createApi({
       return headers;
     },
   }),
-  tagTypes: ["Insurance", "Notary", "RewardConfig", "Profile", "Privacy", "Terms", "About"],
+  tagTypes: ["Insurance", "Notary", "RewardConfig", "Profile", "Privacy", "Terms", "About", "Points", "Users", "ConvertPoints"],
   endpoints: () => ({}),
 });
