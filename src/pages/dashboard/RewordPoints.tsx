@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Share2, CheckCircle2, Instagram, Facebook, Twitter, MessageCircle, ExternalLink, X, Edit2 } from "lucide-react";
+import { Share2, CheckCircle2, Instagram, Facebook, Twitter, MessageCircle, ExternalLink, X } from "lucide-react";
 import { useGetRewardConfigsQuery, useUpdateRewardConfigMutation } from "../../redux/features/rewardConfig/rewardConfigApi";
 
 const RewardPoints = () => {

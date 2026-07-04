@@ -32,7 +32,7 @@ const PaymentOverview = () => {
   const totalPages = pagination?.totalPage || 1;
   const startIndex = (currentPage - 1) * itemsPerPage;
 
-  const formatAmount = (amount: number, currency: string) => {
+  const formatAmount = (amount: number, _currency: string) => {
     return `$${(amount / 100).toFixed(2)}`;
   };
 

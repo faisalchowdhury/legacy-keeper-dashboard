@@ -1,4 +1,4 @@
-import { Bell, BellOff, Check, CheckCheck, Info, AlertCircle, AlertTriangle, Trash2 } from "lucide-react";
+import { Bell, BellOff, Check, CheckCheck, Info, AlertCircle, AlertTriangle } from "lucide-react";
 import { useGetNotificationsQuery } from "../../redux/features/notifications/notificationsApi";
 
 const Notifications = () => {
